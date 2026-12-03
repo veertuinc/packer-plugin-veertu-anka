@@ -27,6 +27,11 @@ variable "always_fetch" {
   default = false
 }
 
+variable "shrink" {
+  type    = bool
+  default = false
+}
+
 variable "remote" {
   type    = string
   default = ""
@@ -37,6 +42,7 @@ source "veertu-anka-vm-clone" "anka-packer-from-source" {
   source_vm_name = "${var.source_vm_name}"
   source_vm_tag  = "${var.source_vm_tag}"
   always_fetch   = var.always_fetch
+  shrink         = var.shrink
   remote         = var.remote
 }
 

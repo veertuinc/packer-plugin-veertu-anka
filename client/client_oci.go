@@ -36,6 +36,7 @@ type OCIPullParams struct {
 	Remote     string
 	Tag        string
 	Thin       bool
+	Shrink     bool
 	Transforms []string
 }
 
@@ -43,6 +44,9 @@ func ociPullCommandArgs(pullParams OCIPullParams) []string {
 	cmdArgs := []string{"pull"}
 	if pullParams.Tag != "" {
 		cmdArgs = append(cmdArgs, "--tag", pullParams.Tag)
+	}
+	if pullParams.Shrink {
+		cmdArgs = append(cmdArgs, "--shrink")
 	}
 	if pullParams.Thin {
 		cmdArgs = append(cmdArgs, "--thin")

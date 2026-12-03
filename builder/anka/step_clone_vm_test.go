@@ -317,6 +317,41 @@ func TestCloneVMRun(t *testing.T) {
 		assert.Equal(t, multistep.ActionContinue, stepAction)
 	})
 
+	t.Run("shrink pulls from anka registry even when the source vm is local", func(t *testing.T) {
+		sourceVMTag := "vanilla"
+		config := &Config{
+			Shrink:       true,
+			VMName:       "foo",
+			SourceVMName: "source_foo",
+			SourceVMTag:  sourceVMTag,
+			PackerConfig: common.PackerConfig{
+				PackerBuilderType: "veertu-anka-vm-clone",
+			},
+		}
+		registryParams := client.RegistryParams{}
+		registryPullParams := client.RegistryPullParams{
+			VMID:   config.SourceVMName,
+			Tag:    sourceVMTag,
+			Shrink: true,
+		}
+
+		step.vmName = config.VMName
+
+		state.Put("vm_name", step.vmName)
+		state.Put("config", config)
+
+		gomock.InOrder(
+			ankaClient.EXPECT().RegistryPull(registryParams, registryPullParams, gomock.Any()).Return(nil).Times(1),
+			ankaClient.EXPECT().Show(config.SourceVMName).Return(sourceShowResponse, nil).Times(1),
+			ankaClient.EXPECT().Clone(client.CloneParams{VMName: step.vmName, SourceUUID: sourceShowResponse.UUID}).Return(nil).Times(1),
+			ankaClient.EXPECT().Show(step.vmName).Return(clonedShowResponse, nil).Times(1),
+		)
+
+		stepAction := step.Run(ctx, state)
+
+		assert.Equal(t, multistep.ActionContinue, stepAction)
+	})
+
 	t.Run("pull streams progress percent to ui", func(t *testing.T) {
 		config := &Config{
 			AlwaysFetch:  true,

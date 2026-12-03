@@ -159,6 +159,33 @@ func TestCloneVMRunWithOCI(t *testing.T) {
 		assert.Assert(t, mockUiSaid(mockui, "Pulling source VM macos-base with vanilla tag from OCI registry oci://registry.example.com/v2/veertu/"))
 	})
 
+	t.Run("shrink re-pulls an existing OCI base with --shrink before thin pulls", func(t *testing.T) {
+		config := newCloneConfig()
+		config.ThinOCIPulls = config.ThinOCIPulls[:1]
+		config.Remote = "oci://registry.example.com/v2/veertu/"
+		config.SourceVMTag = "vanilla"
+		config.Shrink = true
+		mockui := &packer.MockUi{}
+		state := newCloneState(config, mockui)
+
+		gomock.InOrder(
+			ankaClient.EXPECT().OCIPull(client.OCIPullParams{
+				VMID: config.SourceVMName, Remote: config.Remote, Tag: "vanilla", Shrink: true,
+			}, gomock.Any()).Return(nil).Times(1),
+			ankaClient.EXPECT().Show(config.SourceVMName).Return(sourceShow, nil).Times(1),
+			ankaClient.EXPECT().OCIPull(client.OCIPullParams{
+				VMID: config.SourceVMName, Remote: thinOCIPullXcodeURL, Thin: true,
+			}, gomock.Any()).Return(nil).Times(1),
+			ankaClient.EXPECT().Clone(client.CloneParams{VMName: "foo", SourceUUID: sourceShow.UUID}).Return(nil).Times(1),
+			ankaClient.EXPECT().Show("foo").Return(clonedShow, nil).Times(1),
+		)
+
+		stepAction := (&StepCloneVM{}).Run(ctx, state)
+
+		assert.Equal(t, multistep.ActionContinue, stepAction)
+		assert.Assert(t, mockUiSaid(mockui, "Pulling source VM macos-base with vanilla tag from OCI registry oci://registry.example.com/v2/veertu/"))
+	})
+
 	t.Run("a failed thin pull stops the build before clone", func(t *testing.T) {
 		config := newCloneConfig()
 		mockui := &packer.MockUi{}

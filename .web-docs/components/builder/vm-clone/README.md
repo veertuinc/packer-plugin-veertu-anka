@@ -50,9 +50,15 @@ There are many configuration options available for the builder. They are segment
 
   > Example: [pull-and-clone-existing.pkr.hcl](https://github.com/veertuinc/packer-plugin-veertu-anka/blob/edge/examples/pull-and-clone-existing.pkr.hcl)
 
+* `shrink` (Boolean) Pull the source VM with `--shrink`. Anka deletes the other local tags on that VM, which lets the same thin OCI tag be applied again after a full re-pull of the base. Defaults to false.
+
+  > When `shrink` is true, the builder pulls even if the source VM is already local (the same pull decision as `always_fetch`). The flag is on the full source pull only (`anka pull --shrink` for an OCI remote, `anka registry pull --shrink` for an Anka Registry). `thin_oci_pulls` stay thin and do not pass `--shrink`.
+  >
+  > Example: [pull-and-clone-existing.pkr.hcl](https://github.com/veertuinc/packer-plugin-veertu-anka/blob/edge/examples/pull-and-clone-existing.pkr.hcl)
+
 * `skip_clone` (Boolean) Do not clone `source_vm_name`. The builder starts, modifies, and provisions `source_vm_name` itself, then stops or suspends it. Defaults to `false`.
 
-  > The build changes `source_vm_name` in place. `vm_name` is ignored. The builder still pulls `source_vm_name` when it is not local, or when `always_fetch` is `true`. Resource and property settings (`vcpu_count`, `ram_size`, `disk_size`, `port_forwarding_rules`, `vm_label`, and others) apply to `source_vm_name`.
+  > The build changes `source_vm_name` in place. `vm_name` is ignored. The builder still pulls `source_vm_name` when it is not local, when `always_fetch` is `true`, or when `shrink` is `true`. Resource and property settings (`vcpu_count`, `ram_size`, `disk_size`, `port_forwarding_rules`, `vm_label`, and others) apply to `source_vm_name`.
   >
   > The builder does not delete `source_vm_name` when the build fails or when you use `packer build -force`.
   >
@@ -124,6 +130,8 @@ There are many configuration options available for the builder. They are segment
   > The pulls change `source_vm_name` itself: the thin tags stay on the source VM after the build.
   >
   > Each pull is always thin. A full pull after thin tags removes those thin tags, so a full tag can only be the source VM itself (local, or pulled with `remote` and `source_vm_tag`).
+  >
+  > Pulling the same thin tag again, after a full re-pull of the base, needs `shrink = true` on that full pull. `--shrink` deletes the other local tags so the thin tag can apply cleanly.
   >
   > Examples:
   > - [clone-existing-with-thin-oci-tags.pkr.hcl](https://github.com/veertuinc/packer-plugin-veertu-anka/blob/edge/examples/clone-existing-with-thin-oci-tags.pkr.hcl) (clone, then thin push)

@@ -96,6 +96,8 @@ Public bottles work today from GHCR (Homebrew). Large tools such as Xcode are ta
 
 With `skip_clone = true`, the builder changes `source_vm_name` in place. You do not need `remote_vm`. Pull order matters. Optional `transform` values become `anka pull --transform` options.
 
+Set `shrink = true` when a full re-pull of the base must drop other local tags before those thin pulls. The builder then runs `anka pull --shrink` (or `anka registry pull --shrink`) even if the source VM is already local, and the same thin tag can be applied again.
+
 > Anka does not relocate the `@@HOMEBREW_PREFIX@@` / `@@HOMEBREW_CELLAR@@` placeholders in Homebrew bottles. Only bottles that link no other Homebrew libraries (`cellar :any_skip_relocation`, for example `cmake` and `ninja`) run after a thin pull. Bottles such as `jq` (which links `oniguruma`) do not.
 
 ```hcl

@@ -48,6 +48,10 @@ type Config struct {
 
 	AlwaysFetch bool `mapstructure:"always_fetch"`
 
+	// Shrink pulls the source VM with --shrink, which deletes other local tags so the same thin tag can be applied again.
+	// When true, the builder pulls even if the source VM is already local.
+	Shrink bool `mapstructure:"shrink"`
+
 	// SkipClone builds on source_vm_name in place instead of cloning it; vm_name is ignored.
 	SkipClone bool `mapstructure:"skip_clone"`
 
