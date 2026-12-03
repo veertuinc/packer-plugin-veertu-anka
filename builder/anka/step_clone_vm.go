@@ -28,7 +28,7 @@ func (s *StepCloneVM) Run(ctx context.Context, state multistep.StateBag) multist
 		return ankaUtil.StepError(ui, state, err)
 	}
 
-	doPull := config.AlwaysFetch
+	doPull := config.AlwaysFetch || config.Shrink
 
 	sourceVMTag := fmt.Sprintf("%s tag", config.SourceVMTag)
 	if config.SourceVMTag == "" {
@@ -55,7 +55,7 @@ func (s *StepCloneVM) Run(ctx context.Context, state multistep.StateBag) multist
 		}
 	}
 
-	if !config.AlwaysFetch {
+	if !doPull {
 		log.Printf("Searching for %s locally...", config.SourceVMName)
 
 		sourceExists, err := s.client.Exists(config.SourceVMName)
@@ -200,6 +200,7 @@ func (s *StepCloneVM) pullSourceVM(config *Config, sourceVMTagDescription string
 			VMID:   config.SourceVMName,
 			Remote: config.Remote,
 			Tag:    config.SourceVMTag,
+			Shrink: config.Shrink,
 		}
 		err := client.RunWithOutputStreamToUI(ui, func(outputStream chan string) error {
 			return s.client.OCIPull(ociPullParams, outputStream)
@@ -214,8 +215,7 @@ func (s *StepCloneVM) pullSourceVM(config *Config, sourceVMTagDescription string
 	registryPullParams := client.RegistryPullParams{
 		VMID:   config.SourceVMName,
 		Tag:    config.SourceVMTag,
-		Local:  false,
-		Shrink: false,
+		Shrink: config.Shrink,
 	}
 	err := client.RunWithOutputStreamToUI(ui, func(outputStream chan string) error {
 		return s.client.RegistryPull(config.registryParams(), registryPullParams, outputStream)

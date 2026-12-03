@@ -81,24 +81,22 @@ type RegistryPullParams struct {
 	Shrink bool
 }
 
-func (c *AnkaClient) RegistryPull(registryParams RegistryParams, pullParams RegistryPullParams, outputStreamer chan string) error {
+func registryPullCommandArgs(pullParams RegistryPullParams) []string {
 	cmdArgs := []string{"pull"}
-
 	if pullParams.Tag != "" {
 		cmdArgs = append(cmdArgs, "--tag", pullParams.Tag)
 	}
-
 	if pullParams.Local {
 		cmdArgs = append(cmdArgs, "--local")
-
-		if pullParams.Shrink {
-			cmdArgs = append(cmdArgs, "--shrink")
-		}
 	}
+	if pullParams.Shrink {
+		cmdArgs = append(cmdArgs, "--shrink")
+	}
+	return append(cmdArgs, pullParams.VMID)
+}
 
-	cmdArgs = append(cmdArgs, pullParams.VMID)
-
-	output, err := runRegistryCommandWithProgress(registryParams, outputStreamer, cmdArgs...)
+func (c *AnkaClient) RegistryPull(registryParams RegistryParams, pullParams RegistryPullParams, outputStreamer chan string) error {
+	output, err := runRegistryCommandWithProgress(registryParams, outputStreamer, registryPullCommandArgs(pullParams)...)
 	if err != nil {
 		return err
 	}

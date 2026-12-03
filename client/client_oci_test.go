@@ -66,6 +66,18 @@ func TestOCIPullCommandArgs(t *testing.T) {
 		)
 	})
 
+	t.Run("full pull with shrink deletes other local tags", func(t *testing.T) {
+		assert.DeepEqual(t,
+			[]string{"pull", "--tag", "vanilla", "--shrink", "macos-base", "oci://registry.example.com/v2/"},
+			ociPullCommandArgs(OCIPullParams{
+				VMID:   "macos-base",
+				Remote: "oci://registry.example.com/v2/",
+				Tag:    "vanilla",
+				Shrink: true,
+			}),
+		)
+	})
+
 	t.Run("thin pull keeps every transform in order", func(t *testing.T) {
 		assert.DeepEqual(t,
 			[]string{
