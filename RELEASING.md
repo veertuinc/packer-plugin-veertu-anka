@@ -31,7 +31,7 @@ A failed docs check, build, or test publishes nothing. A version release that is
 
 `SKIP_TESTS` skips the test stages. `SKIP_RELEASE` skips notarization and GitHub publish.
 
-A push to `anka-packer-wrapper` `edge` can start the job. A person can also start it. A tag push on the plugin repo does not start the job. The version tag must already be on plugin `origin/edge` HEAD when the job runs. A tag on an older commit publishes the `edge` pre-release.
+A push to `anka-packer-wrapper` `edge` can start the job. A person can also start it. A tag push on the plugin repo does not start the job. When RELEASE_VERSION is empty, the version tag must already be on plugin origin/edge HEAD when the job runs. When it is set, the job creates that tag after tests pass. A tag on an older commit publishes the `edge` pre-release.
 
 More than one version tag on that commit fails the job before the build.
 
@@ -50,15 +50,27 @@ Do this in Jenkins after `edge` contains this `Jenkinsfile`.
 
 ## Version release
 
+Either push the tag yourself, or set `RELEASE_VERSION` when you start the job.
+
+By hand:
+
 1. Push the plugin commit to `edge`.
 2. Tag that same commit, for example `v4.7.1`, and push the tag.
 3. Start `packer-plugin-veertu-anka`, or push `anka-packer-wrapper` `edge` so the job starts.
 4. When the tests pass, the job publishes `v4.7.1` because the GitHub release has no required assets.
 
+From the job:
+
+1. Push the plugin commit to `edge`.
+2. Start `packer-plugin-veertu-anka` with `RELEASE_VERSION` set to `4.7.1` or `v4.7.1`.
+3. When the tests pass, the job creates tag `v4.7.1` on the built commit and publishes it because the GitHub release has no required assets.
+
+A failed docs check, build, or test does not create the tag. `SKIP_RELEASE` builds the version and does not create the tag.
+
 A security patch uses this same path. Do not create a `release/vX.Y.Z` branch. Do not run `./scripts/create-release-branch.bash`.
 
 ## Version overrides
 
-- Build/publish: the job sets `VERSION` from the decision file.
+- Build/publish: the job sets `VERSION` from `.ci-release-version` when `RELEASE_VERSION` is set, otherwise from the decision file.
 - Local: `make VERSION=4.7.0 go.releaser` or tag HEAD (`git tag v4.7.0`) before build.
 - Untagged local builds fall back to `0.0.0-dev`.
