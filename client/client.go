@@ -2,6 +2,7 @@ package client
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"strings"
 )
@@ -28,6 +29,7 @@ type Client interface {
 	RegistryPush(registryParams RegistryParams, pushParams RegistryPushParams, outputStreamer chan string) error
 	RegistryRevert(url string, id string) error
 	Run(params RunParams) (int, error)
+	RunContext(ctx context.Context, params RunParams) (int, error)
 	Show(vmName string) (ShowResponse, error)
 	Start(params StartParams) error
 	Stop(params StopParams) error

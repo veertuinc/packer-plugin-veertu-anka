@@ -1,6 +1,7 @@
 package client
 
 import (
+	"context"
 	"log"
 	"os"
 	"os/exec"
@@ -10,13 +11,24 @@ import (
 	"github.com/hashicorp/packer-plugin-sdk/packer"
 )
 
+const runnerWaitDelay = 1 * time.Second
+
 type Runner struct {
+	ctx     context.Context
 	params  RunParams
 	cmd     *exec.Cmd
 	started time.Time
 }
 
 func NewRunner(params RunParams) *Runner {
+	return NewRunnerContext(context.Background(), params)
+}
+
+func NewRunnerContext(ctx context.Context, params RunParams) *Runner {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+
 	args := []string{}
 
 	if params.Debug {
@@ -47,14 +59,23 @@ func NewRunner(params RunParams) *Runner {
 	args = append(args, "sh")
 	args = append(args, "-s")
 
-	cmd := exec.Command("anka", args...)
+	cmd := exec.CommandContext(ctx, ankaExecutable, args...)
 	cmd.Stdout = params.Stdout
 	cmd.Stderr = params.Stderr
+	cmd.WaitDelay = runnerWaitDelay
 
 	return &Runner{
+		ctx:    ctx,
 		params: params,
 		cmd:    cmd,
 	}
+}
+
+func (r *Runner) contextOrError(err error) error {
+	if err != nil && r.ctx != nil && r.ctx.Err() != nil {
+		return r.ctx.Err()
+	}
+	return err
 }
 
 func (r *Runner) Start() error {
@@ -70,7 +91,7 @@ func (r *Runner) Start() error {
 
 	err = r.cmd.Start()
 	if err != nil {
-		return err
+		return r.contextOrError(err)
 	}
 
 	cmdString := strings.Join(r.params.Command, " ")
@@ -78,7 +99,7 @@ func (r *Runner) Start() error {
 	log.Print("Executing: ", cmdString)
 
 	_, err = stdin.Write([]byte(cmdString))
-	return err
+	return r.contextOrError(err)
 }
 
 func (r *Runner) Wait() (int, error) {
@@ -86,7 +107,7 @@ func (r *Runner) Wait() (int, error) {
 
 	log.Printf("Command finished in %s %v", time.Since(r.started), err)
 
-	return getExitCode(err), err
+	return getExitCode(err), r.contextOrError(err)
 }
 
 // GetExitCode extracts an exit code from an error where the platform supports it,

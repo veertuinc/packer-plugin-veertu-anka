@@ -5,6 +5,7 @@
 package mocks
 
 import (
+	context "context"
 	reflect "reflect"
 
 	gomock "github.com/golang/mock/gomock"
@@ -297,6 +298,21 @@ func (m *MockClient) Run(params client.RunParams) (int, error) {
 func (mr *MockClientMockRecorder) Run(params interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Run", reflect.TypeOf((*MockClient)(nil).Run), params)
+}
+
+// RunContext mocks base method.
+func (m *MockClient) RunContext(ctx context.Context, params client.RunParams) (int, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RunContext", ctx, params)
+	ret0, _ := ret[0].(int)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// RunContext indicates an expected call of RunContext.
+func (mr *MockClientMockRecorder) RunContext(ctx, params interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RunContext", reflect.TypeOf((*MockClient)(nil).RunContext), ctx, params)
 }
 
 // Show mocks base method.

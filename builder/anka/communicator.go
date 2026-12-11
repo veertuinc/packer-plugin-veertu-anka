@@ -29,7 +29,7 @@ type Communicator struct {
 func (c *Communicator) Start(ctx context.Context, remote *packer.RemoteCmd) error {
 	log.Printf("Communicator Start: %s", remote.Command)
 
-	runner := client.NewRunner(client.RunParams{
+	runner := client.NewRunnerContext(ctx, client.RunParams{
 		VMName:  c.VMName,
 		Command: []string{remote.Command},
 		Volume:  "",

@@ -2,6 +2,7 @@ package client
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -275,7 +276,11 @@ type RunParams struct {
 }
 
 func (c *AnkaClient) Run(params RunParams) (int, error) {
-	runner := NewRunner(params)
+	return c.RunContext(context.Background(), params)
+}
+
+func (c *AnkaClient) RunContext(ctx context.Context, params RunParams) (int, error) {
+	runner := NewRunnerContext(ctx, params)
 
 	err := runner.Start()
 	if err != nil {

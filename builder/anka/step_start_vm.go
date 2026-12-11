@@ -14,6 +14,25 @@ import (
 // StepStartVM will start the created/cloned vms
 type StepStartVM struct{}
 
+func sleepWithContext(ctx context.Context, delay time.Duration) error {
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if delay <= 0 {
+		return nil
+	}
+
+	delayTimer := time.NewTimer(delay)
+	defer delayTimer.Stop()
+
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-delayTimer.C:
+		return nil
+	}
+}
+
 // Run will call the necessary client commands to start the vm
 func (s *StepStartVM) Run(ctx context.Context, state multistep.StateBag) multistep.StepAction {
 	config := state.Get("config").(*Config)
@@ -33,22 +52,35 @@ func (s *StepStartVM) Run(ctx context.Context, state multistep.StateBag) multist
 	}
 
 	if config.BootDelay != "" {
-		d, err := time.ParseDuration(config.BootDelay)
+		bootDelayDuration, err := time.ParseDuration(config.BootDelay)
 		if err != nil {
 			return onError(err)
 		}
 
-		ui.Say(fmt.Sprintf("Waiting for %s for clone to boot", d))
-		time.Sleep(d)
+		if ctx.Err() != nil {
+			return multistep.ActionHalt
+		}
+
+		ui.Say(fmt.Sprintf("Waiting for %s for clone to boot", bootDelayDuration))
+		if err := sleepWithContext(ctx, bootDelayDuration); err != nil {
+			return multistep.ActionHalt
+		}
 	}
 
 	if config.shouldWaitForGuestNetworking() {
+		if ctx.Err() != nil {
+			return multistep.ActionHalt
+		}
+
 		ui.Say("Waiting for guest network (ping reachability check)...")
-		_, err = cmdClient.Run(client.RunParams{
+		_, err = cmdClient.RunContext(ctx, client.RunParams{
 			VMName:  vmName,
 			Command: guestNetworkReadinessShCommand(),
 		})
 		if err != nil {
+			if ctx.Err() != nil {
+				return multistep.ActionHalt
+			}
 			return onError(err)
 		}
 	}
