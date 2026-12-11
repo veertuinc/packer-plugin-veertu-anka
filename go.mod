@@ -2,6 +2,8 @@ module github.com/veertuinc/packer-plugin-veertu-anka
 
 go 1.26.11
 
+toolchain go1.27.5
+
 require (
 	github.com/golang/mock v1.6.0
 	github.com/hashicorp/hcl/v2 v2.25.0
