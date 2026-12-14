@@ -230,7 +230,11 @@ func (p *PostProcessor) PostProcess(ctx context.Context, ui packer.Ui, artifact 
 // pushToOCIRegistry uses `anka push`, which handles OCI tags. The Anka Registry list and revert API does not exist on an OCI registry,
 // so an existing tag is replaced with --force (set by 'force' or `packer build -force`).
 func (p *PostProcessor) pushToOCIRegistry(ui packer.Ui, artifact packer.Artifact) (packer.Artifact, bool, bool, error) {
-	if showErr := p.logPrePushShow(ui, artifact); showErr != nil {
+	if p.config.Thin {
+		if stopErr := p.ensureStoppedAndLogPrePushShow(ui, artifact); stopErr != nil {
+			return artifact, true, false, stopErr
+		}
+	} else if showErr := p.logPrePushShow(ui, artifact); showErr != nil {
 		return artifact, true, false, showErr
 	}
 
@@ -275,6 +279,23 @@ func (p *PostProcessor) logPrePushShow(ui packer.Ui, artifact packer.Artifact) e
 	showResponse, err := p.client.Show(artifact.String())
 	if err != nil {
 		return err
+	}
+	client.LogShowResponse(ui, "pre-push", showResponse)
+	return nil
+}
+
+func (p *PostProcessor) ensureStoppedAndLogPrePushShow(ui packer.Ui, artifact packer.Artifact) error {
+	vmName := artifact.String()
+	showResponse, err := p.client.Show(vmName)
+	if err != nil {
+		return err
+	}
+	if !showResponse.IsStopped() {
+		ui.Say(fmt.Sprintf("Stopping VM %s before pushing thin OCI tag", vmName))
+		if err := p.client.Stop(client.StopParams{VMName: vmName}); err != nil {
+			return err
+		}
+		return p.logPrePushShow(ui, artifact)
 	}
 	client.LogShowResponse(ui, "pre-push", showResponse)
 	return nil

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"time"
 
 	"github.com/hashicorp/hcl/v2/hcldec"
 	"github.com/hashicorp/packer-plugin-sdk/communicator"
@@ -18,6 +19,8 @@ import (
 
 // BuilderId is the unique ID for this builder.
 const BuilderId = "packer.veertu-anka"
+
+const guestFilesystemSyncTimeout = 30 * time.Second
 
 // Builder represents a Packer Builder.
 type Builder struct {
@@ -99,36 +102,9 @@ func (b *Builder) Run(ctx context.Context, ui packer.Ui, hook packer.Hook) (pack
 		return nil, nil
 	}
 
-	// Check we can describe the VM
-	descr, err := ankaClient.Describe(state.Get("vm_name").(string))
+	descr, err := b.finalizeVM(ctx, ui, ankaClient, state.Get("vm_name").(string))
 	if err != nil {
 		return nil, err
-	}
-
-	license, err := ankaClient.License()
-	if err != nil {
-		return nil, err
-	}
-
-	if license.LicenseType == "com.veertu.anka.develop" {
-		log.Printf("developer license present, can only stop vms: https://docs.veertu.com/anka/licensing/#anka-license-feature-differences")
-		b.config.StopVM = true
-	}
-
-	if b.config.StopVM {
-		ui.Say(fmt.Sprintf("Stopping VM %s", descr.Name))
-
-		err := ankaClient.Stop(client.StopParams{VMName: descr.Name})
-		if err != nil {
-			return nil, err
-		}
-	} else {
-		ui.Say(fmt.Sprintf("Suspending VM %s", descr.Name))
-
-		err := ankaClient.Suspend(client.SuspendParams{VMName: descr.Name})
-		if err != nil {
-			return nil, err
-		}
 	}
 
 	// No errors, must've worked
@@ -137,6 +113,73 @@ func (b *Builder) Run(ctx context.Context, ui packer.Ui, hook packer.Hook) (pack
 		vmName:    descr.Name,
 		StateData: map[string]interface{}{"generated_data": generatedData.State.Get("generated_data")},
 	}, nil
+}
+
+func (b *Builder) flushGuestFilesystem(ctx context.Context, ankaClient client.Client, vmName string) error {
+	showResponse, err := ankaClient.Show(vmName)
+	if err != nil {
+		log.Printf("Warning: skipping guest filesystem sync for VM %s because anka show failed: %v", vmName, err)
+		return nil
+	}
+	if !showResponse.IsRunning() {
+		return nil
+	}
+
+	syncCtx, cancel := context.WithTimeout(ctx, guestFilesystemSyncTimeout)
+	defer cancel()
+
+	exitCode, err := ankaClient.RunContext(syncCtx, client.RunParams{
+		VMName:  vmName,
+		Command: []string{"/bin/sync"},
+	})
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if err != nil || exitCode != 0 {
+		log.Printf("Warning: guest filesystem sync for VM %s did not complete cleanly (exit=%d, err=%v)", vmName, exitCode, err)
+	}
+	return nil
+}
+
+func (b *Builder) finalizeVM(ctx context.Context, ui packer.Ui, ankaClient client.Client, vmName string) (client.DescribeResponse, error) {
+	if err := b.flushGuestFilesystem(ctx, ankaClient, vmName); err != nil {
+		return client.DescribeResponse{}, err
+	}
+
+	// Check we can describe the VM
+	descr, err := ankaClient.Describe(vmName)
+	if err != nil {
+		return client.DescribeResponse{}, err
+	}
+
+	license, err := ankaClient.License()
+	if err != nil {
+		return client.DescribeResponse{}, err
+	}
+
+	shouldStopVM := b.config.shouldStopVM()
+	if license.LicenseType == "com.veertu.anka.develop" {
+		log.Printf("developer license present, can only stop vms: https://docs.veertu.com/anka/licensing/#anka-license-feature-differences")
+		shouldStopVM = true
+	}
+
+	if shouldStopVM {
+		ui.Say(fmt.Sprintf("Stopping VM %s", descr.Name))
+
+		err := ankaClient.Stop(client.StopParams{VMName: descr.Name})
+		if err != nil {
+			return client.DescribeResponse{}, err
+		}
+	} else {
+		ui.Say(fmt.Sprintf("Suspending VM %s", descr.Name))
+
+		err := ankaClient.Suspend(client.SuspendParams{VMName: descr.Name})
+		if err != nil {
+			return client.DescribeResponse{}, err
+		}
+	}
+
+	return descr, nil
 }
 
 // ConfigSpec returns an HCL spec of the config

@@ -44,7 +44,7 @@ segmented below into two categories: required and optional parameters.
 
   > (Anka 3.9.0+) To push to an OCI registry, set `remote` to an OCI registry URL: an `oci://` URL, or an `http(s)://` URL with `/v2` in its path (for example `oci://registry.example.com/v2/veertu/`). See [Push to an OCI registry](#push-to-an-oci-registry).
 
-* `thin` (Boolean) (Anka 3.10.0+) Push only the layer that this build added, as a thin OCI tag (`anka push --thin`). Requires `remote` to be an OCI registry URL. Cannot be used with `local`. Defaults to `false` (a full OCI tag).
+* `thin` (Boolean) (Anka 3.10.0+) Push only the layer that this build added, as a thin OCI tag (`anka push --thin`). Requires `remote` to be an OCI registry URL. Cannot be used with `local`. If the VM is not already stopped, the post-processor stops it before pushing. Defaults to `false` (a full OCI tag).
 
 * `remote_vm` (String) The name of a registry template you want to push the local template onto.
 

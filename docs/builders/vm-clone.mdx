@@ -49,7 +49,7 @@ There are many configuration options available for the builder. They are segment
   >
   > Example: [clone-existing-with-new-disk-size.pkr.hcl](https://github.com/veertuinc/packer-plugin-veertu-anka/blob/edge/examples/clone-existing-with-new-disk-size.pkr.hcl)
 
-* `stop_vm` (Boolean) Whether or not to stop the vm after it has been created, defaults to false.
+* `stop_vm` (Boolean) Whether or not to stop the vm after it has been created. Defaults to `true` when `thin_oci_pulls` is configured, and `false` otherwise.
 
 * `display_controller` (string) The display controller to set (run `anka modify VMNAME set display --help` to see available options).
 

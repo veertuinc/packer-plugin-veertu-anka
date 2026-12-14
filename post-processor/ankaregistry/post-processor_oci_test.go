@@ -2,6 +2,7 @@ package ankaregistry
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
 	"github.com/golang/mock/gomock"
@@ -49,7 +50,7 @@ func TestOCIRegistryPostProcessor(t *testing.T) {
 	ankaClient := mocks.NewMockClient(mockCtrl)
 
 	localArtifact := anka.NewVMTemplateArtifact("built-vm", "uuid-built")
-	showResponse := client.ShowResponse{Name: "built-vm", UUID: "uuid-built"}
+	showResponse := client.ShowResponse{Name: "built-vm", UUID: "uuid-built", Status: "stopped"}
 
 	postProcessorWith := func(config Config) PostProcessor {
 		return PostProcessor{config: config, client: ankaClient}
@@ -146,6 +147,72 @@ func TestOCIRegistryPostProcessor(t *testing.T) {
 		_, _, _, err := postProcessor.PostProcess(context.Background(), &packer.MockUi{}, localArtifact)
 
 		assert.ErrorContains(t, err, "upload failed")
+	})
+
+	t.Run("thin push stops a suspended VM before pushing", func(t *testing.T) {
+		postProcessor := postProcessorWith(Config{
+			Remote: ociRegistryRemote,
+			Tag:    "xcode-26.1",
+			Thin:   true,
+		})
+		suspendedShow := client.ShowResponse{Name: "built-vm", UUID: "uuid-built", Status: "suspended"}
+		gomock.InOrder(
+			ankaClient.EXPECT().Show("built-vm").Return(suspendedShow, nil).Times(1),
+			ankaClient.EXPECT().Stop(client.StopParams{VMName: "built-vm"}).Return(nil).Times(1),
+			ankaClient.EXPECT().Show("built-vm").Return(showResponse, nil).Times(1),
+			ankaClient.EXPECT().OCIPush(client.OCIPushParams{
+				VMID:   "built-vm",
+				Remote: ociRegistryRemote,
+				Tag:    "xcode-26.1",
+				Thin:   true,
+			}, gomock.Any()).Return(nil).Times(1),
+		)
+
+		mockui := &packer.MockUi{}
+		_, _, _, err := postProcessor.PostProcess(context.Background(), mockui, localArtifact)
+
+		assert.NilError(t, err)
+		assert.Assert(t, mockUiSaid(mockui, "Stopping VM built-vm before pushing thin OCI tag"))
+		assert.Assert(t, mockUiSaid(mockui, client.FormatShowResponse("pre-push", showResponse)))
+	})
+
+	t.Run("thin push returns error and skips push if stopping fails", func(t *testing.T) {
+		postProcessor := postProcessorWith(Config{
+			Remote: ociRegistryRemote,
+			Tag:    "xcode-26.1",
+			Thin:   true,
+		})
+		suspendedShow := client.ShowResponse{Name: "built-vm", UUID: "uuid-built", Status: "suspended"}
+		gomock.InOrder(
+			ankaClient.EXPECT().Show("built-vm").Return(suspendedShow, nil).Times(1),
+			ankaClient.EXPECT().Stop(client.StopParams{VMName: "built-vm"}).Return(fmt.Errorf("anka stop failed")).Times(1),
+		)
+
+		_, _, _, err := postProcessor.PostProcess(context.Background(), &packer.MockUi{}, localArtifact)
+
+		assert.ErrorContains(t, err, "anka stop failed")
+	})
+
+	t.Run("full push does not stop a suspended VM", func(t *testing.T) {
+		postProcessor := postProcessorWith(Config{
+			Remote: ociRegistryRemote,
+			Tag:    "vanilla",
+			Thin:   false,
+		})
+		suspendedShow := client.ShowResponse{Name: "built-vm", UUID: "uuid-built", Status: "suspended"}
+		gomock.InOrder(
+			ankaClient.EXPECT().Show("built-vm").Return(suspendedShow, nil).Times(1),
+			ankaClient.EXPECT().OCIPush(client.OCIPushParams{
+				VMID:   "built-vm",
+				Remote: ociRegistryRemote,
+				Tag:    "vanilla",
+				Thin:   false,
+			}, gomock.Any()).Return(nil).Times(1),
+		)
+
+		_, _, _, err := postProcessor.PostProcess(context.Background(), &packer.MockUi{}, localArtifact)
+
+		assert.NilError(t, err)
 	})
 }
 

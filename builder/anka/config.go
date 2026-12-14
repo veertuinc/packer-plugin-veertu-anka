@@ -77,7 +77,7 @@ type Config struct {
 	UseAnkaCP         bool `mapstructure:"use_anka_cp"`
 	DisplayController string `mapstructure:"display_controller,omitempty"`
 
-	StopVM bool `mapstructure:"stop_vm"`
+	StopVM *bool `mapstructure:"stop_vm"`
 
 	HostArch string `mapstructure:"host_arch,omitempty"`
 
@@ -196,4 +196,11 @@ func (c *Config) shouldWaitForGuestNetworking() bool {
 		return true
 	}
 	return *c.WaitForNetworking
+}
+
+func (c *Config) shouldStopVM() bool {
+	if c.StopVM != nil {
+		return *c.StopVM
+	}
+	return len(c.ThinOCIPulls) > 0
 }
