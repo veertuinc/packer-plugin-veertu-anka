@@ -6,7 +6,7 @@ toolchain go1.26.12
 
 require (
 	github.com/golang/mock v1.6.0
-	github.com/hashicorp/hcl/v2 v2.25.0
+	github.com/hashicorp/hcl/v2 v2.26.0
 	github.com/hashicorp/packer-plugin-sdk v0.6.14
 	github.com/micromdm/plist v0.4.0
 	github.com/mitchellh/mapstructure v1.5.0
